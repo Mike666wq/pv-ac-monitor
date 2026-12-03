@@ -1,36 +1,5 @@
 # PV AC Monitor
 
-## 自检
-
-```
-ExperimentMonitorDemo.exe --test-all --root=<可写目录>
-```
-
-逐套件隔离执行，**一个套件失败不会掩埋其它套件的结果**，结果写 `test-matrix.json`。
-报告把三种状态分开记：
-
-| 状态 | 含义 |
-|---|---|
-| `passed` | 通过 |
-| `failed` | 跑了但没过（附异常类型与消息） |
-| `gaps` | **根本没写自动化用例**，附原因（需真机/现场）。不是 skipped，也不是 failed |
-
-当前：**13 个套件全通过、4661 项断言**（`integration` 套件会把多数套件再跑一遍，那 4434 项是重复计数，不计入此数）。8 项缺口全部需要真机或现场；另见 `docs\protocol\audit-0.8.2.md`（全面审计与补进方案）。
-旧的 `--self-test` 在第一个失败处整体中断，一个坏套件会让其余 5 个套件的结果全部消失——
-`--test-all` 就是为修这个而加的。
-## 现场文档（交付包内 docs\field\）
-
-| 文档 | 什么时候看 |
-|---|---|
-| [INSTALL.md](docs/field/INSTALL.md) | 第一次安装、首跑、端口选错、与力控并存 |
-| [TROUBLESHOOTING.md](docs/field/TROUBLESHOOTING.md) | 没数据、点数不足、卡片变 `—`、导出打不开 |
-| [OPERATIONS.md](docs/field/OPERATIONS.md) | 数据在哪、怎么备份、三层回滚、并存切换 |
-| [CONTROL-ENABLE.md](docs/field/CONTROL-ENABLE.md) | 要让某个控制点可写之前**必须先读** |
-| [ACCEPTANCE-CHECKLIST.md](docs/field/ACCEPTANCE-CHECKLIST.md) | 现场验收：42 项、约 30 分钟、可签字 |
-
-> **控制写入出厂全部关闭。** 4 个控制点都是 `confirmed:false / allowWrite:false`，
-> 这是有意的（旧版本这两道闸门从未生效，曾向真实 PLC 写过 10 次）。
-> 启用方法见 CONTROL-ENABLE.md。
 PV AC Monitor 是独立运行的 Windows 桌面程序，用于读取项目绑定的 Modbus RTU 测点、查看实时状态并记录本地实验数据。程序可与 BMS 并行运行，不修改 BMS 文件。**默认不发送任何 Modbus 写入命令**；0.7.0 起新增受控的 06 单寄存器写入，默认禁用，必须现场确认后手动解锁。
 
 当前配置包含 4 台设备、37 个绑定测点。实时监控按温度、实验电表、市电、太阳能、控制/设定和运行状态分组，支持设备详情与实时/历史趋势。
@@ -59,6 +28,26 @@ PV AC Monitor 是独立运行的 Windows 桌面程序，用于读取项目绑定
 
 连接只打开通信通道，不会自动采集。选择“开始采集”后程序才轮询并记录；“停止”会等待本地写入排空并保持连接；“断开”释放串口。通信诊断中的手动读取要求周期采集已停止，诊断报文不计入正式样本。设备通信使用 Modbus RTU 功能码 03，只读寄存器。
 
+
+## 自检
+
+```
+ExperimentMonitorDemo.exe --test-all --root=<可写目录>
+```
+
+逐套件隔离执行，**一个套件失败不会掩埋其它套件的结果**，结果写 `test-matrix.json`。
+报告把三种状态分开记：
+
+| 状态 | 含义 |
+|---|---|
+| `passed` | 通过 |
+| `failed` | 跑了但没过（附异常类型与消息） |
+| `gaps` | **根本没写自动化用例**，附原因（需真机/现场）。不是 skipped，也不是 failed |
+
+当前：**13 个套件全通过、4661 项断言**（`integration` 套件会把多数套件再跑一遍，那 4434 项是重复计数，不计入此数）。8 项缺口全部需要真机或现场；另见 `docs\protocol\audit-0.8.2.md`（全面审计与补进方案）。
+旧的 `--self-test` 在第一个失败处整体中断，一个坏套件会让其余 5 个套件的结果全部消失——
+`--test-all` 就是为修这个而加的。
+
 ## 从源码构建
 
 在 Windows 上安装 .NET Framework 4.8 和相应开发工具后，在源码目录运行 PowerShell：
@@ -83,13 +72,28 @@ PV AC Monitor 是独立运行的 Windows 桌面程序，用于读取项目绑定
 | 本地程序（日常运行的就是它） | 仓库根目录 `ExperimentMonitorDemo.exe` | `.\build-source.ps1` 构建后**自动覆盖**，旧版本留成 `ExperimentMonitorDemo.exe.<旧版本>.bak` |
 | 控制链路套件自测（control/storage/workflow/smoke/demo） | `test-output\` | `powershell -Command "& .\tools\control-runner\run-tests.ps1 -Suites control,storage,workflow,smoke"` |
 | 界面截图 | `ui-validation\control-console.png` | 由 `run-tests.ps1 -Suites demo` 生成后复制 |
-| 发布包 | `artifacts\PV-AC-Monitor-Windows-0.9.9.zip` | `.\package-ci.ps1 -Version 0.9.9` |
+| 发布包 | `artifacts\PV-AC-Monitor-Windows-0.9.18.zip` | `.\package-ci.ps1 -Version 0.9.18` |
 
 `run-tests.ps1` 会把每个套件跑在 `test-output\<套件>-<guid>\` 里，并把 `TEMP` 指到 `test-output\temp`，不污染系统临时目录。
 
 构建脚本直接使用目录中的 C# 源文件、协议配置和 SQLite 二进制；不依赖本地验收、数据保护或基线脚本。
 
 仓库提供 `.github/workflows/windows-release.yml`。推送 `main` 或 Pull Request 时由 GitHub `windows-latest` 构建并运行完整隔离自测，然后将完整运行目录压成 ZIP 作为短期 Actions Artifact；推送与 EXE 版本一致的 `vX.Y.Z` 标签时，同一 ZIP 会自动上传到 GitHub Release。因此日常开发无需在本机长期保存历史构建包。`package-ci.ps1` 的暂存目录与 ZIP 输出均可放在 CI 临时目录，不写入现场数据目录。
+
+
+## 现场文档（交付包内 docs\field\）
+
+| 文档 | 什么时候看 |
+|---|---|
+| [INSTALL.md](docs/field/INSTALL.md) | 第一次安装、首跑、端口选错、与力控并存 |
+| [TROUBLESHOOTING.md](docs/field/TROUBLESHOOTING.md) | 没数据、点数不足、卡片变 `—`、导出打不开 |
+| [OPERATIONS.md](docs/field/OPERATIONS.md) | 数据在哪、怎么备份、三层回滚、并存切换 |
+| [CONTROL-ENABLE.md](docs/field/CONTROL-ENABLE.md) | 要让某个控制点可写之前**必须先读** |
+| [ACCEPTANCE-CHECKLIST.md](docs/field/ACCEPTANCE-CHECKLIST.md) | 现场验收：42 项、约 30 分钟、可签字 |
+
+> **控制写入出厂全部关闭。** 4 个控制点都是 `confirmed:false / allowWrite:false`，
+> 这是有意的（旧版本这两道闸门从未生效，曾向真实 PLC 写过 10 次）。
+> 启用方法见 CONTROL-ENABLE.md。
 
 ## 本地数据和历史筛选
 
@@ -171,10 +175,19 @@ PV AC Monitor 是独立运行的 Windows 桌面程序，用于读取项目绑定
 
 记录页 960 像素宽的窄窗口下，分页条第二行的“覆盖时间段”文字会被省略（AutoEllipsis），定位与翻页控件不受影响。本机 1440×900 的 UI 自动检查另有一项“D3 数值绘制边界未裁切”失败，经与 0.4.6 同一构建流程对照，属既有的本机环境问题，与记录页改动无关。
 
+## 许可与使用范围
 
+Copyright (c) 2026 bbben. All rights reserved.
 
+本项目为定制化的光伏空调实验项目配套软件，自有部分采用专有授权。本仓库在 GitHub 公开，任何人可按 GitHub 适用条款浏览，并行使平台授予的权限，包括公开查看及在 GitHub 站内 fork。
 
+除另有书面授权外，本声明不授予部署、运行、修改或再分发本项目专有代码及制品的许可。既有书面授权继续按其条款生效。完整条款见 [LICENSE](LICENSE)。
 
+第三方组件继续适用各自原有许可：
 
+| 组件 | 位置 | 许可 |
+|---|---|---|
+| System.Data.SQLite / SQLite.Interop | `System.Data.SQLite.dll`、`x64/`、`x86/` | SQLite 公有领域 + System.Data.SQLite 原许可 |
+| .NET Framework | 运行环境 | Microsoft 许可 |
 
-
+`docs/protocol/` 与 `PROTOCOL-REFERENCE.md` 中的协议手册摘录、现场截图与第三方工程解析内容，其版权归原作者所有，随附于此仅用于现场核对。
